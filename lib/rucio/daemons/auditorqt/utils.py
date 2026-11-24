@@ -14,6 +14,9 @@
 
 # utils for auditorqt
 
+import bz2
+import gzip
+import json
 import logging
 
 from magic import Magic
@@ -40,7 +43,16 @@ def copy_and_decode_local_file(
 
     logger = logging.getLogger('auditorqt.copy_and_decode_local_file')
 
-    with open(source_path, 'rb') as source_file:
+    mime = Magic(mime=True).from_file(source_path)
+
+    if mime in ('application/gzip', 'application/x-gzip'):
+        open_source = gzip.open
+    elif mime == 'application/xbzip2':
+        open_source = bz2.open
+    else:
+        open_source = open
+
+    with open_source(source_path, 'rb') as source_file:
         with open(destination_path, 'w', encoding='utf-8') as destination_file:
             chunk = source_file.read(CHUNK_SIZE)
 
@@ -55,3 +67,15 @@ def copy_and_decode_local_file(
 
                 destination_file.write(decoded_chunk)
                 chunk = source_file.read(CHUNK_SIZE)
+
+
+def is_jsonl(file) -> bool:
+
+    first_line = file.readline()
+    file.seek(0)
+
+    try:
+        json.loads(first_line)
+        return True
+    except json.JSONDecodeError:
+        return False

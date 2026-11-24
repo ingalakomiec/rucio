@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING
 
 from rucio.common.dumper import smart_open, temp_file
 from rucio.daemons.auditorqt.config import get_auditor_cache_directory
+from rucio.daemons.auditorqt.utils import is_jsonl
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -31,7 +32,8 @@ def parse_and_filter_file(
         filepath: str,
         parser: 'Callable' = lambda s: s,
         filter_: 'Callable' = lambda s: s,
-        postfix: str = 'parsed'
+        postfix: str = 'parsed',
+        use_jsonl_parser: bool = False
 ) -> str:
     '''
     Opens `filepath` as a read-only file, and for each line of the file
@@ -71,9 +73,14 @@ def parse_and_filter_file(
     with temp_file(cache_dir, final_name=output_name) as (output, _):
         input_ = smart_open(filepath)
         if input_ is not None:
+            isjsonl = False
+            isjsonl = is_jsonl(input_)
             for line in input_:
                 if filter_(line):
-                    output.write(parser(line) + '\n')
+                    if use_jsonl_parser:
+                        output.write(parser(line, is_jsonl=isjsonl) + '\n')
+                    else:
+                        output.write(parser(line) + '\n')
 
             input_.close()
 
