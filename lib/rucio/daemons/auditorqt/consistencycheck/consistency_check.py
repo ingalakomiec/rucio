@@ -23,6 +23,7 @@ from rucio.common.dumper import smart_open
 from rucio.daemons.auditorqt.consistencycheck.algorithm3.compare import compare3
 from rucio.daemons.auditorqt.consistencycheck.algorithm3.parse_dumps import parse_and_filter_file
 from rucio.daemons.auditorqt.consistencycheck.algorithm3.sort_dumps import gnu_sort
+from rucio.daemons.auditorqt.utils import is_jsonl
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -52,14 +53,15 @@ def consistency_check_fast(
     file_rucio_dump_before = smart_open(rucio_dump_before_path)
 
     if file_rucio_dump_before is None:
-        raise RuntimeError(f"Cannot open {rucio_dump_before_path}")
+        logger.warning(f"Cannot open {rucio_dump_before_path}")
 
     # read and parse the dump line by line, keeping paths and statuses in memory
-    with file_rucio_dump_before:
-        for line in file_rucio_dump_before:
-            path, status = rucio_dump_parser(line)
-            paths.append(path)
-            statuses.append(status)
+    if file_rucio_dump_before is not None:
+        with file_rucio_dump_before:
+            for line in file_rucio_dump_before:
+                path, status = rucio_dump_parser(line)
+                paths.append(path)
+                statuses.append(status)
 
     out = dict()
 
@@ -78,13 +80,14 @@ def consistency_check_fast(
     file_rse_dump = smart_open(rse_dump_path)
 
     if file_rse_dump is None:
-        raise RuntimeError(f"Cannot open {rse_dump_path}")
+        logger.warning(f"Cannot open {rse_dump_path}")
 
     rse_dump = []
 
     with file_rse_dump:
+        isjsonl = is_jsonl(file_rse_dump)
         for line in file_rse_dump:
-            rse_dump.append(rse_dump_parser(line, rse))
+            rse_dump.append(rse_dump_parser(line, rse, is_jsonl=isjsonl))
 
     i = 0
     for k in rse_dump:
@@ -101,14 +104,15 @@ def consistency_check_fast(
     file_rucio_dump_after = smart_open(rucio_dump_after_path)
 
     if file_rucio_dump_after is None:
-        raise RuntimeError(f"Cannot open {rucio_dump_after_path}")
+        logger.warning(f"Cannot open {rucio_dump_after_path}")
 
     # read and parse the dump line by line, keeping paths and statuses in memory
-    with file_rucio_dump_after:
-        for line in file_rucio_dump_after:
-            path, status = rucio_dump_parser(line)
-            paths.append(path)
-            statuses.append(status)
+    if file_rucio_dump_after is not None:
+        with file_rucio_dump_after:
+            for line in file_rucio_dump_after:
+                path, status = rucio_dump_parser(line)
+                paths.append(path)
+                statuses.append(status)
 
     i = 0
 
@@ -155,24 +159,27 @@ def consistency_check_faster(
     file_rucio_dump_before = smart_open(rucio_dump_before_path)
 
     if file_rucio_dump_before is None:
-        raise RuntimeError(f"Cannot open {rucio_dump_before_path}")
+        logger.warning(f"Cannot open {rucio_dump_before_path}")
 
     # read and parse the dump line by line
-    with file_rucio_dump_before:
-        for line in file_rucio_dump_before:
-            key, status = rucio_dump_parser(line)
-            out[key] = 16
-            if status == 'A':
-                out[key] += 2
+    if file_rucio_dump_before is not None:
+        with file_rucio_dump_before:
+            for line in file_rucio_dump_before:
+                key, status = rucio_dump_parser(line)
+                out[key] = 16
+                if status == 'A':
+                    out[key] += 2
 
     file_rse_dump = smart_open(rse_dump_path)
 
     if file_rse_dump is None:
-        raise RuntimeError(f"Cannot open {rse_dump_path}")
+        logger.warning(f"Cannot open {rse_dump_path}")
 
     with file_rse_dump:
+        isjsonl = is_jsonl(file_rse_dump)
+
         for line in file_rse_dump:
-            key = rse_dump_parser(line, rse)
+            key = rse_dump_parser(line, rse, is_jsonl=isjsonl)
 
             if key in out:
                 out[key] += 8
@@ -182,19 +189,20 @@ def consistency_check_faster(
     file_rucio_dump_after = smart_open(rucio_dump_after_path)
 
     if file_rucio_dump_after is None:
-        raise RuntimeError(f"Cannot open {rucio_dump_after_path}")
+        logger.warning(f"Cannot open {rucio_dump_after_path}")
 
     # read and parse the dump line by line
-    with file_rucio_dump_after:
-        for line in file_rucio_dump_after:
-            key, status = rucio_dump_parser(line)
+    if file_rucio_dump_after is not None:
+        with file_rucio_dump_after:
+            for line in file_rucio_dump_after:
+                key, status = rucio_dump_parser(line)
 
-            if key in out:
-                out[key] += 4
-                if status == 'A':
-                    out[key] += 1
-                else:
-                    out[key] = 4
+                if key in out:
+                    out[key] += 4
+                    if status == 'A':
+                        out[key] += 1
+                    else:
+                        out[key] = 4
 
     missing_files = [k for k in out if out[k] == 23]
     dark_files = [k for k in out if out[k] == 8]
@@ -250,7 +258,8 @@ def consistency_check_slow_reliable(
 
     rse_dump_path_parsed = parse_and_filter_file(
         rse_dump_path,
-        parser=lambda line: rse_dump_parser(line, rse),
+        parser=lambda line, is_jsonl=False: rse_dump_parser(line, rse, is_jsonl=is_jsonl),
+        use_jsonl_parser=True,
     )
 
     rse_dump_path_sorted = gnu_sort(
