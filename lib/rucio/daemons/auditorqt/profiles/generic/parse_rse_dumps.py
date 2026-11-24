@@ -15,6 +15,7 @@
 
 """parse dumps for the consistency check"""
 
+import json
 
 from rucio.common.dumper import ddmendpoint_url
 
@@ -23,7 +24,8 @@ from rucio.common.dumper import ddmendpoint_url
 
 def parse_rse_dump(
     line: str,
-    rse: str
+    rse: str,
+    is_jsonl: bool = False
 ) -> str:
     '''
     Parser to have consistent paths in storage dumps.
@@ -31,6 +33,10 @@ def parse_rse_dump(
     :param line: String with one line of a dump.
     :returns: Path formatted as in the Rucio Replica Dumps.
     '''
+
+    if is_jsonl:
+        record = json.loads(line)
+        line = record["path"]
 
     prefix_components = path_parsing_components(ddmendpoint_url(rse))
 
