@@ -17,14 +17,14 @@
 The auditor daemon is responsible for the detection of inconsistencies on storage:
 - fetching Rucio and RSE dumps for the 'atlas' profile; for the 'generic' profile
   paths to dumps are given as strings,
-- making the consistency check (three algorithms are available),
+- making the consistency check (three algorithms are available in the atlas profile),
 - reporting dark and missing replicas.
 """
 
 import argparse
 import signal
 
-from rucio.daemons.auditorqt.auditor_qt import parse_date, run, stop
+from rucio.daemons.auditorqt.auditor_qt import run, stop
 
 
 def get_parser() -> argparse.ArgumentParser:
@@ -42,9 +42,6 @@ def get_parser() -> argparse.ArgumentParser:
 
             # Check all Tier 2 DATADISKs, except "BLUE_DATADISK" and "RED_DATADISK"
             %(prog)s --rses "tier=2&type=DATADISK\(BLUE_DATADISK|RED_DATADISK)"
-
-            # Check an RSE (for example: GOEGRID_DATADISK) specifing the date of the RSE dump
-            %(prog)s --rses "GOEGRID_DATADISK" --date 2025-05-25
             """,
         formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -55,18 +52,9 @@ def get_parser() -> argparse.ArgumentParser:
                         help='Keep RSE and Rucio Replica Dumps on cache (location defined in the config file: '
                         'config_get(\'auditor\', \'cache\') '
                         '(default: False).')
-    parser.add_argument('--delta', default=3, type=int,
-                        help='How many days older/newer than the RSE dump must the Rucio replica dumps be '
-                        '(default: 3).')
-    parser.add_argument('--date', default=None, type=parse_date,
-                        help='The date of the RSE dump, for which the consistency check should be done'
-                        '(default: None; the newest RSE dump will be taken).')
     parser.add_argument('--profile', default="atlas", type=str,
                         help='Which profile to use '
                         '(default: atlas).')
-    parser.add_argument('--algorithm', default="reliable", type=str,
-                        help='Which algorithm to use to compare dumps '
-                        '(default: reliable).')
     parser.add_argument('--no-declaration', action='store_true',
                         help='No action on output '
                          '(default: False).')
@@ -92,10 +80,7 @@ if __name__ == '__main__':
         run(
         rses=args.rses,
         keep_dumps=args.keep_dumps,
-        delta=args.delta,
-        date=args.date,
         profile=args.profile,
-        algorithm=args.algorithm,
         no_declaration=args.no_declaration,
         compress_results=args.compress_results,
         once=args.run_once,

@@ -17,7 +17,16 @@
 from .consistency_check import consistency_check_fast, consistency_check_faster, consistency_check_slow_reliable
 
 ALGORITHM_MAP = {
-    'fast': consistency_check_fast,
-    'faster': consistency_check_faster,
-    'reliable': consistency_check_slow_reliable
+    "fast": {
+        "algorithm": consistency_check_fast,
+        "output_format": "dark_and_missing_lists",
+    },
+    "faster": {
+        "algorithm": consistency_check_faster,
+        "output_format": "dark_and_missing_lists",
+    },
+    "reliable": {
+        "algorithm": consistency_check_slow_reliable,
+        "output_format": "status_path_pairs",
+    },
 }

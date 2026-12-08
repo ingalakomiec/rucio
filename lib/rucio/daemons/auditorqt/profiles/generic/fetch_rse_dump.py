@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
 import re
 from datetime import datetime
 
@@ -28,13 +29,22 @@ def fetch_rse_dump(
     source_path: str,
     rse: str,
     cache_dir: str,
-    date: datetime | None = None,
     ) -> tuple[str, datetime]:
 
     logger = logging.getLogger('auditor.fetch_rse_dump')
 
-    if date is None:
+    # extract date from RSE dump filename
+    filename_source = os.path.basename(source_path)
+    date_match = re.search(r'dump_(\d{8})', filename_source)
+
+    if date_match:
+        date = datetime.strptime(date_match.group(1), "%Y%m%d")
+    else:
         date = datetime.now()
+        logger.warning(
+            f"Cannot extract date from RSE dum filename: {filename_source}. "
+            f"Using current date instead: {date:%Y-%m-%d}"
+        )
 
     # hash added to get a distinct file name
     hash = hashlib.sha1(source_path.encode()).hexdigest()
