@@ -21,13 +21,11 @@ The auditor daemon is responsible for the detection of inconsistencies on storag
 """
 from __future__ import annotations
 
-import argparse
 import functools
 import logging
 import socket
 import threading
 import time
-from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from rucio.client.rseclient import RSEClient
@@ -37,7 +35,6 @@ from rucio.core.heartbeat import sanity_check
 from rucio.daemons.common import run_daemon
 
 from .config import get_auditor_cache_directory, get_auditor_results_directory
-from .consistencycheck import ALGORITHM_MAP
 from .profiles import PROFILE_MAP
 
 GRACEFUL_STOP = threading.Event()
@@ -52,10 +49,7 @@ if TYPE_CHECKING:
 def auditor_qt(
     rses: str,
     keep_dumps: bool,
-    delta: int,
-    date: datetime | None,
     profile: str,
-    algorithm: str,
     no_declaration: bool,
     compress_results: bool,
     once: bool,
@@ -66,12 +60,7 @@ def auditor_qt(
                              (default: check all RSEs).
     :param keep_dumps:       Keep RSE and Rucio Replica Dumps on cache
                              (default: False).
-    :param delta:            How many days older/newer than the RSE dump
-                             must the Rucio replica dumps be (default: 3).
-    :param date:             The date of the RSE dump, for which the consistency check should be done
-                             (default: None; the newest RSE dump will be taken).
     :param profile:          Which profile to use (default: atlas).
-    :param algorithm:        Which algorithm to use to compare dumps (default: reliable).
     :param no_declaration:   No action on output (default: False).
     :param compress_results: Compress result file (default: False).
     :param once:             Whether to execute once and exit.
@@ -87,10 +76,7 @@ def auditor_qt(
             run_once,
             rses=rses,
             keep_dumps=keep_dumps,
-            delta=delta,
-            date=date,
             profile=profile,
-            algorithm=algorithm,
             no_declaration=no_declaration,
             compress_results=compress_results
         )
@@ -100,10 +86,7 @@ def auditor_qt(
 def run_once(
     rses: str,
     keep_dumps: bool,
-    delta: int,
-    date: datetime | None,
     profile: str,
-    algorithm: str,
     no_declaration: bool,
     compress_results: bool,
     *,
@@ -115,12 +98,7 @@ def run_once(
                               (default: check all RSEs).
     :param keep_dumps:        Keep RSE and Rucio Replica Dumps on cache
                               (default: False).
-    :param delta:             How many days older/newer than the RSE dump
-                              must the Rucio replica dumps be (default: 3).
-    :param date:              The date of the RSE dump, for which the consistency check should be done
-                              (default: None; the newest RSE dump will be taken).
     :param profile:           Which profile to use (default: atlas).
-    :param algorithm:         Which algorithm to use to compare dumps (default: reliable).
     :param no_declaration:    No action on output (default: False).
     :param compress_results:  Compress result file (default: False).
 
@@ -148,15 +126,10 @@ def run_once(
     except KeyError as exc:
         raise ValueError(f"Invalid auditor profile name '{profile}'") from exc
 
-    try:
-        ALGORITHM_MAP[algorithm]
-    except KeyError as exc:
-        raise ValueError(f"Invalid auditor algorithm name '{algorithm}'") from exc
-
     # loop over all rses
     for rse in rses_names:
         try:
-            profile_maker(rse, keep_dumps, delta, date, algorithm, cache_dir, results_dir, no_declaration, compress_results)
+            profile_maker(rse, keep_dumps, cache_dir, results_dir, no_declaration, compress_results)
         except RucioException:
             logger(logging.ERROR, f"Invalid configuration for profile '{profile}'")
 
@@ -170,10 +143,7 @@ def run_once(
 def run(
     rses: str,
     keep_dumps: bool = False,
-    delta: int = 3,
-    date: datetime | None = None,
     profile: str = "atlas",
-    algorithm: str = "reliable",
     no_declaration: bool = False,
     compress_results: bool = False,
     once: bool = False,
@@ -188,12 +158,7 @@ def run(
                              (default: check all RSEs).
     :param keep_dumps:       Keep RSE and Rucio Replica Dumps on cache
                              (default: False).
-    :param delta:            How many days older/newer than the RSE dump
-                             must the Rucio replica dumps be (default: 3).
-    :param date:             The date of the RSE dump, for which the consistency check should be done
-                             (default: None; the newest RSE dump will be taken).
     :param profile:          Which profile to use (default: atlas).
-    :param algorithm:        Which algorithm to use to compare dumps (default: reliable).
     :param no_declaration:   No action on output (default: False).
     :param compress_results: Compress result file (default: False).
     :param once:             Whether to execute once and exit.
@@ -214,10 +179,7 @@ def run(
         auditor_qt(
             rses=rses,
             keep_dumps=keep_dumps,
-            delta=delta,
-            date=date,
             profile=profile,
-            algorithm=algorithm,
             no_declaration=no_declaration,
             compress_results=compress_results,
             once=once,
@@ -231,10 +193,7 @@ def run(
                 kwargs={
                     'rses': rses,
                     'keep_dumps': keep_dumps,
-                    'delta': delta,
-                    'date': date,
                     'profile': profile,
-                    'algorithm': algorithm,
                     'no_declaration': no_declaration,
                     'compress_results': compress_results,
                     'once': once,
@@ -267,12 +226,3 @@ def get_rses_to_process(
         return list(RSEClient().list_rses(rses))
     else:
         return list(RSEClient().list_rses())
-
-
-def parse_date(date: str) -> datetime:
-    try:
-        return datetime.strptime(date, '%Y-%m-%d')
-    except ValueError as exc:
-        raise argparse.ArgumentTypeError(
-            "Date must be in YYYY-MM-DD format"
-        ) from exc

@@ -18,10 +18,10 @@ from __future__ import annotations
 
 import logging
 import os
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from rucio.common.dumper import temp_file
-from rucio.daemons.auditorqt.consistencycheck.consistency_check import consistency_check_fast, consistency_check_faster, consistency_check_slow_reliable
+from rucio.daemons.auditorqt.consistencycheck import ALGORITHM_MAP
 from rucio.daemons.auditorqt.output import bz2_compress_file, remove_cached_dumps
 from rucio.daemons.auditorqt.parse_rucio_dumps import parse_rucio_dump
 from rucio.daemons.auditorqt.profiles.atlas.fetch_rse_dump import fetch_rse_dump
@@ -33,9 +33,6 @@ from rucio.daemons.auditorqt.profiles.atlas.parse_rse_dumps import parse_rse_dum
 def atlas_auditor(
         rse: str,
         keep_dumps: bool,
-        delta: int,
-        date: datetime | None,
-        algorithm: str,
         cache_dir: str,
         results_dir: str,
         no_declaration: bool,
@@ -47,14 +44,6 @@ def atlas_auditor(
 
     'keep_dumps'-  keep RSE and Rucio dumps on cache or not
 
-    'delta' - how many days older/newer than the RSE dump must the Rucio replica dumps be
-
-    'date' - a datetime instance with the date of the desired dump;
-    default: None; the latest RSE dump will be taken
-
-    'algorithm' - which algorithm to use to compare dumps;
-    default: reliable
-
     'cache_dir' -  dierectory where the dumps are cached
 
     'results_dir' - the directory where the results of the consistency check will be saved
@@ -64,13 +53,11 @@ def atlas_auditor(
 
     logger = logging.getLogger('atlas_auditor')
 
-    if date is None:
-        date = datetime.now()
-
-    days = timedelta(delta)
+    # How many days older/newer than the RSE dump must the Rucio replica dumps be
+    days = timedelta(3)
 
     # fetching begin
-    rse_dump_path_cache, date_rse = fetch_rse_dump(rse, cache_dir, date)
+    rse_dump_path_cache, date_rse = fetch_rse_dump(rse, cache_dir)
     rucio_dump_before_path_cache = fetch_rucio_dump(rse, date_rse - days, cache_dir)
     rucio_dump_after_path_cache = fetch_rucio_dump(rse, date_rse + days, cache_dir)
     # fetching end
@@ -84,37 +71,33 @@ def atlas_auditor(
         logger.warning(f"Consistency check for {rse}, dump dated {date_rse:%d-%m-%Y}, already done. Skipping consistency check.")
         return results_path
 
-    if algorithm == "fast":
-        missing_files, dark_files = consistency_check_fast(
+    algorithm = "reliable"
+
+    if algorithm not in ALGORITHM_MAP:
+        raise ValueError(f"Unknown consistency check algorithm: {algorithm}")
+
+    algorithm_config = ALGORITHM_MAP[algorithm]
+    consistency_check = algorithm_config["algorithm"]
+
+    if algorithm_config["output_format"] == "dark_and_missing_lists":
+        missing_files, dark_files = consistency_check(
             rucio_dump_before_path_cache,
             rse_dump_path_cache,
             rucio_dump_after_path_cache,
             rse,
             parse_rucio_dump,
-            parse_rse_dump)
+            parse_rse_dump
+        )
 
-    if algorithm == "faster":
-        missing_files, dark_files = consistency_check_faster(
-            rucio_dump_before_path_cache,
-            rse_dump_path_cache,
-            rucio_dump_after_path_cache,
-            rse,
-            parse_rucio_dump,
-            parse_rse_dump)
+        with open(results_path, 'w') as file_results:
+            for k in range(len(dark_files)):
+                file_results.write('DARK' + (dark_files[k]).replace("/", ",", 1) + '\n')
 
-    if algorithm in ("fast", "faster"):
-        file_results = open(results_path, 'w')
+            for k in range(len(missing_files)):
+                file_results.write('MISSING' + (missing_files[k]).replace("/", ",", 1) + '\n')
 
-        for k in range(len(dark_files)):
-            file_results.write('DARK' + (dark_files[k]).replace("/", ",", 1) + '\n')
-
-        for k in range(len(missing_files)):
-            file_results.write('MISSING' + (missing_files[k]).replace("/", ",", 1) + '\n')
-
-        file_results.close()
-
-    if algorithm == "reliable":
-        results = consistency_check_slow_reliable(
+    else:
+        results = consistency_check(
             rucio_dump_before_path_cache,
             rse_dump_path_cache,
             rucio_dump_after_path_cache,
@@ -125,8 +108,7 @@ def atlas_auditor(
 
         with temp_file(results_dir, final_name=result_file_name) as (output, _):
 
-            for result in results:
-                status, path = result
+            for status, path in results:
                 output.write(status + (path).replace("/", ",", 1) + '\n')
 
     if not keep_dumps:
