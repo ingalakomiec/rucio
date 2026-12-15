@@ -34,7 +34,6 @@ from rucio.common.logging import setup_logging
 from rucio.core.heartbeat import sanity_check
 from rucio.daemons.common import run_daemon
 
-from .config import get_auditor_cache_directory, get_auditor_results_directory
 from .profiles import PROFILE_MAP
 
 GRACEFUL_STOP = threading.Event()
@@ -118,9 +117,6 @@ def run_once(
     if not rses_names:
         raise RSENotFound("No RSE found to audit.")
 
-    cache_dir = get_auditor_cache_directory()
-    results_dir = get_auditor_results_directory()
-
     try:
         profile_maker = PROFILE_MAP[profile]
     except KeyError as exc:
@@ -129,7 +125,7 @@ def run_once(
     # loop over all rses
     for rse in rses_names:
         try:
-            profile_maker(rse, keep_dumps, cache_dir, results_dir, no_declaration, compress_results)
+            profile_maker(rse, keep_dumps, no_declaration, compress_results)
         except RucioException:
             logger(logging.ERROR, f"Invalid configuration for profile '{profile}'")
 

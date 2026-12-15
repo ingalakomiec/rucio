@@ -223,6 +223,7 @@ def consistency_check_slow_reliable(
     rse_dump_path: str,
     rucio_dump_after_path: str,
     rse: str,
+    cache_dir: str,
     rucio_dump_parser: 'Callable' = lambda s: s,
     rse_dump_parser: 'Callable' = lambda s, p: s,
 ) -> Iterator[tuple[str, str]]:
@@ -232,11 +233,13 @@ def consistency_check_slow_reliable(
 
     rucio_dump_before_path_parsed = parse_and_filter_file(
         rucio_dump_before_path,
+        cache_dir,
         parser=lambda line: ','.join(rucio_dump_parser(line)),
     )
 
     rucio_dump_before_path_sorted = gnu_sort(
         rucio_dump_before_path_parsed,
+        cache_dir,
         delimiter=',',
         fieldspec='1',
     )
@@ -245,11 +248,13 @@ def consistency_check_slow_reliable(
 
     rucio_dump_after_path_parsed = parse_and_filter_file(
         rucio_dump_after_path,
+        cache_dir,
         parser=lambda line: ','.join(rucio_dump_parser(line)),
     )
 
     rucio_dump_after_path_sorted = gnu_sort(
         rucio_dump_after_path_parsed,
+        cache_dir,
         delimiter=',',
         fieldspec='1',
     )
@@ -258,12 +263,14 @@ def consistency_check_slow_reliable(
 
     rse_dump_path_parsed = parse_and_filter_file(
         rse_dump_path,
+        cache_dir,
         parser=lambda line, is_jsonl=False: rse_dump_parser(line, rse, is_jsonl=is_jsonl),
         use_jsonl_parser=True,
     )
 
     rse_dump_path_sorted = gnu_sort(
-        rse_dump_path_parsed
+        rse_dump_path_parsed,
+        cache_dir,
     )
 
     logger.debug("RSE dump sorted")

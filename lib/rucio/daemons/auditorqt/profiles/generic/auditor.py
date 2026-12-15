@@ -24,6 +24,7 @@ from rucio.common.dumper import temp_file
 from rucio.daemons.auditorqt.consistencycheck.consistency_check import consistency_check_slow_reliable
 from rucio.daemons.auditorqt.output import bz2_compress_file, remove_cached_dumps
 from rucio.daemons.auditorqt.parse_rucio_dumps import parse_rucio_dump
+from rucio.daemons.auditorqt.profiles.generic.config import get_auditor_cache_directory, get_auditor_results_directory
 from rucio.daemons.auditorqt.profiles.generic.fetch_rse_dump import fetch_rse_dump
 from rucio.daemons.auditorqt.profiles.generic.fetch_rucio_dump import fetch_rucio_dump
 from rucio.daemons.auditorqt.profiles.generic.parse_rse_dumps import parse_rse_dump
@@ -32,28 +33,32 @@ from rucio.daemons.auditorqt.profiles.generic.parse_rse_dumps import parse_rse_d
 def generic_auditor(
         rse: str,
         keep_dumps: bool,
-        cache_dir: str,
-        results_dir: str,
         no_declaration: bool,
         compress_results: bool
 ) -> str | None:
 
     """
-    `rse` is the RSE name
+    `rse` - the RSE name
 
-    'keep_dumps' keep RSE and Rucio dumps on cache or not
+    'keep_dumps' - keep RSE and Rucio dumps on cache or not
 
-    'cache_dir' dierectory where the dumps are cached
+    'no_declaration' - do not perform action on consistency check output
 
-    `results_dir` is the directory where the results of the consistency check will be saved
+    'compress_results' - compress a file with results of the consistency check
 
     Return value: path to results
     """
 
     logger = logging.getLogger('generic_auditor')
 
-    # How many days older/newer than the RSE dump must the Rucio replica dump be
+    # how many days older/newer than the RSE dump must the Rucio replica dump be
     days = timedelta(3)
+
+    # dierectory where the dumps are cached
+    cache_dir = get_auditor_cache_directory()
+
+    # the directory where the results of the consistency check will be saved
+    results_dir = get_auditor_results_directory()
 
     # fetching begin
     # paths to rse and rucio test dumps
@@ -89,6 +94,7 @@ def generic_auditor(
         rse_dump_path_cache,
         rucio_dump_after_path_cache,
         rse,
+        cache_dir,
         rucio_dump_parser=parse_rucio_dump,
         rse_dump_parser=parse_rse_dump
     )
