@@ -24,7 +24,7 @@ from rucio.common.dumper import temp_file
 from rucio.daemons.auditorqt.consistencycheck import ALGORITHM_MAP
 from rucio.daemons.auditorqt.output import bz2_compress_file, remove_cached_dumps
 from rucio.daemons.auditorqt.parse_rucio_dumps import parse_rucio_dump
-from rucio.daemons.auditorqt.profiles.atlas.config import get_auditor_cache_directory, get_auditor_results_directory
+from rucio.daemons.auditorqt.profiles.atlas.config import get_algorithm, get_auditor_cache_directory, get_auditor_results_directory
 from rucio.daemons.auditorqt.profiles.atlas.fetch_rse_dump import fetch_rse_dump
 from rucio.daemons.auditorqt.profiles.atlas.fetch_rucio_dump import fetch_rucio_dump
 from rucio.daemons.auditorqt.profiles.atlas.output import declare_dark_and_missing_replicas
@@ -76,7 +76,8 @@ def atlas_auditor(
         logger.warning(f"Consistency check for {rse}, dump dated {date_rse:%d-%m-%Y}, already done. Skipping consistency check.")
         return results_path
 
-    algorithm = "reliable"
+    # get algorithm from config in atlas profile
+    algorithm = get_algorithm()
 
     if algorithm not in ALGORITHM_MAP:
         raise ValueError(f"Unknown consistency check algorithm: {algorithm}")

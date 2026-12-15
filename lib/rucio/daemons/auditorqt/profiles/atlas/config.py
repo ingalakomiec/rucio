@@ -19,6 +19,8 @@ from configparser import NoSectionError
 
 from rucio.common.config import config_get, config_has_section
 
+ALGORITHM = 'reliable'
+
 
 def get_auditor_cache_directory() -> str:
     if not config_has_section('auditor'):
@@ -40,3 +42,7 @@ def get_auditor_results_directory() -> str:
     os.makedirs(results_dir, exist_ok=True)
 
     return results_dir
+
+
+def get_algorithm() -> str:
+    return ALGORITHM

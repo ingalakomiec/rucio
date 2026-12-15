@@ -285,3 +285,78 @@ def consistency_check_slow_reliable(
                             yield ('MISSING', path)
                     if not where[0] and where[1] and not where[2]:
                         yield ('DARK', path)
+
+#    ALGORITHM 4
+#    with dump partitioning
+
+
+def consistency_check_with_partitioning(
+    rucio_dump_before_path: str,
+    rse_dump_path: str,
+    rucio_dump_after_path: str,
+    rse: str,
+    # cache_dir: str,
+    rucio_dump_parser: 'Callable' = lambda s: s,
+    rse_dump_parser: 'Callable' = lambda s, p: s,
+) -> tuple[list[str], list[str]]:
+    print("algorithm 4")
+
+    logger = logging.getLogger('auditorqt.consistencycheck.consistency_with_partitioning')
+    logger.debug("Consistency check - with partitioning")
+
+    out = dict()
+
+    file_rucio_dump_before = smart_open(rucio_dump_before_path)
+
+    if file_rucio_dump_before is None:
+        logger.warning(f"Cannot open {rucio_dump_before_path}")
+
+    # read and parse the dump line by line
+    if file_rucio_dump_before is not None:
+        with file_rucio_dump_before:
+            for line in file_rucio_dump_before:
+                key, status = rucio_dump_parser(line)
+                out[key] = 16
+                if status == 'A':
+                    out[key] += 2
+
+    file_rse_dump = smart_open(rse_dump_path)
+
+    if file_rse_dump is None:
+        logger.warning(f"Cannot open {rse_dump_path}")
+
+    with file_rse_dump:
+        isjsonl = is_jsonl(file_rse_dump)
+
+        for line in file_rse_dump:
+            key = rse_dump_parser(line, rse, is_jsonl=isjsonl)
+
+            if key in out:
+                out[key] += 8
+            else:
+                out[key] = 8
+
+    file_rucio_dump_after = smart_open(rucio_dump_after_path)
+
+    if file_rucio_dump_after is None:
+        logger.warning(f"Cannot open {rucio_dump_after_path}")
+
+    # read and parse the dump line by line
+    if file_rucio_dump_after is not None:
+        with file_rucio_dump_after:
+            for line in file_rucio_dump_after:
+                key, status = rucio_dump_parser(line)
+
+                if key in out:
+                    out[key] += 4
+                    if status == 'A':
+                        out[key] += 1
+                    else:
+                        out[key] = 4
+
+    missing_files = [k for k in out if out[k] == 23]
+    dark_files = [k for k in out if out[k] == 8]
+
+    results = (missing_files, dark_files)
+
+    return results

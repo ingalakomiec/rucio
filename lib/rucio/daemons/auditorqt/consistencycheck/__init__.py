@@ -14,7 +14,7 @@
 
 """Auditor algorithm definitions."""
 
-from .consistency_check import consistency_check_fast, consistency_check_faster, consistency_check_slow_reliable
+from .consistency_check import consistency_check_fast, consistency_check_faster, consistency_check_slow_reliable, consistency_check_with_partitioning
 
 ALGORITHM_MAP = {
     "fast": {
@@ -28,5 +28,9 @@ ALGORITHM_MAP = {
     "reliable": {
         "algorithm": consistency_check_slow_reliable,
         "output_format": "status_path_pairs",
+    },
+    "with_partitioning": {
+        "algorithm": consistency_check_with_partitioning,
+        "output_format": "dark_and_missing_lists"
     },
 }
