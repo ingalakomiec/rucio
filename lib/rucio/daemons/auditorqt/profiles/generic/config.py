@@ -19,6 +19,21 @@ from configparser import NoSectionError
 
 from rucio.common.config import config_get, config_has_section
 
+# small test dumps
+RSE_DUMP_PATH = '/opt/rucio/lib/rucio/daemons/auditorqt/tmp/test_dumps/dump_20260722.gz'
+RUCIO_DUMP_BEFORE_PATH = '/opt/rucio/lib/rucio/daemons/auditorqt/tmp/test_dumps/rucio_dump_before/rucio_before.DESY-ZN_DATADISK_2026-07-19'
+RUCIO_DUMP_AFTER_PATH = '/opt/rucio/lib/rucio/daemons/auditorqt/tmp/test_dumps/rucio_dump_after/rucio_after.DESY-ZN_DATADISK_2026-07-25'
+
+#  real dumps
+# RSE_DUMP_PATH = '/opt/rucio/lib/rucio/daemons/auditorqt/tmp/real_dumps/dump_20250127.bz2'
+# RUCIO_DUMP_BEFORE_PATH = '/opt/rucio/lib/rucio/daemons/auditorqt/tmp/real_dumps/rucio_dump_before/rucio_before.DESY-ZN_DATADISK_2025-01-24.bz2'
+# RUCIO_DUMP_AFTER_PATH = '/opt/rucio/lib/rucio/daemons/auditorqt/tmp/real_dumps/rucio_dump_after/rucio_after.DESY-ZN_DATADISK_2025-01-30.bz2'
+
+# big real dumps
+# RSE_DUMP_PATH = '/opt/rucio/lib/rucio/daemons/auditorqt/tmp/real_dumps/big_dumps/BNL-OSG2_DATADISK.dump_20250805'
+# RUCIO_DUMP_BEFORE_PATH = '/opt/rucio/lib/rucio/daemons/auditorqt/tmp/real_dumps/big_dumps/BNL-OSG2_DATADISK_2025-08-02.bz2'
+# RUCIO_DUMP_AFTER_PATH = '/opt/rucio/lib/rucio/daemons/auditorqt/tmp/real_dumps/big_dumps/BNL-OSG2_DATADISK_2025-08-08.bz2'
+
 
 def get_auditor_cache_directory() -> str:
     if not config_has_section('auditor'):
@@ -40,3 +55,15 @@ def get_auditor_results_directory() -> str:
     os.makedirs(results_dir, exist_ok=True)
 
     return results_dir
+
+
+def get_rse_dump_path() -> str:
+    return RSE_DUMP_PATH
+
+
+def get_rucio_dump_before_path() -> str:
+    return RUCIO_DUMP_BEFORE_PATH
+
+
+def get_rucio_dump_after_path() -> str:
+    return RUCIO_DUMP_AFTER_PATH
